@@ -18,6 +18,7 @@ from benchmark_harness.search import (
     ToolContract,
     VolcHttpResponse,
     filter_volc_candidates,
+    rule_filter_volc_candidate,
     validate_b_cutoff_not_after_event,
     write_search_audit_jsonl,
 )
@@ -132,6 +133,23 @@ def test_gateway_is_fail_closed_for_missing_live_volc_keys() -> None:
 
     with pytest.raises(SearchGatewayError, match="volc_access_key_missing"):
         gateway.preflight()
+
+
+def test_compact_publish_date_respects_the_same_cutoff_as_iso_and_epoch() -> None:
+    def check(value):
+        return rule_filter_volc_candidate(
+            {"Url": "https://source.example/item", "Title": "Update", "PublishTime": value},
+            "2027-02-05",
+        )
+
+    for value in ("20270206", "2027-02-06", 1801872000, "1801872000000"):
+        decision = check(value)
+        assert decision.parsed_publish_time == "2027-02-06T00:00:00Z"
+        assert decision.reason == "volc_publish_time_after_cutoff"
+
+    assert check("20270205").verdict == "keep"
+    assert check("20270230").signals == ("invalid_volc_publish_time",)
+    assert check(20270206).parsed_publish_time == "1970-08-23T14:36:46Z"
 
 
 def test_filter_uses_mocked_llm_for_ambiguous_future_marker_only() -> None:
