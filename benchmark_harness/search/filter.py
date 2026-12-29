@@ -322,7 +322,8 @@ def parse_volc_publish_time(value: object) -> datetime | None:
     raw = value.strip()
     if not raw:
         return None
-    if raw.isdigit():
+    # Eight-digit strings are basic ISO dates. Keep numeric epoch values on the path above.
+    if raw.isdigit() and len(raw) != 8:
         return _from_epoch(int(raw))
     try:
         if len(raw) == 10:
